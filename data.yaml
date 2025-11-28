@@ -1,0 +1,6 @@
+path: ./datasets  # Points to the folder in the same directory
+train: train/images
+val: val/images
+
+nc: 4
+names: ['Traffic Light', 'Stop', 'Speedlimit', 'Crosswalk']
