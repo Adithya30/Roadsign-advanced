@@ -9,6 +9,8 @@ const COLORS = {
   2: "#FFFF00", // Speedlimit (Yellow)
   3: "#00FFFF"  // Crosswalk (Cyan)
 };
+// Detection confidence threshold
+const DETECTION_THRESHOLD = parseFloat(import.meta.env.VITE_DETECTION_THRESHOLD) || 0.75;
 
 const App = () => {
   const webcamRef = useRef(null);
@@ -136,12 +138,60 @@ const App = () => {
         ctx.fillText(label, x + 5, y - 5);
 
 
-        if (det.probability > 0.75) {
+        if (det.probability > DETECTION_THRESHOLD) {
+          // If it's a traffic light, attempt to read the light color
+          if (det.classId === 0) {
+            const colorName = getTrafficLightColor(video, x, y, width, height);
+            let msg = `Warning: ${CLASSES[det.classId]} detected`;
+            if (colorName === 'red') msg = `Warning: Traffic Light - Stop`;
+            else if (colorName === 'yellow') msg = `Warning: Traffic Light - Caution`;
+            else if (colorName === 'green') msg = `Traffic Light - Go`;
+            speak(msg);
+          } else {
             const label = CLASSES[det.classId];
             speak(`Warning: ${label} detected`);
-            }
+          }
+        }
     });
   };
+  
+    // Sample a small region inside the detection box and return 'red'|'yellow'|'green'|'unknown'
+    const getTrafficLightColor = (video, x, y, width, height) => {
+      try {
+        // Create a small offscreen canvas to sample pixels
+        const sampleSize = 10;
+        const off = document.createElement('canvas');
+        off.width = sampleSize;
+        off.height = sampleSize;
+        const c = off.getContext('2d');
+
+        // Compute center of the detected box and draw a small area centered there
+        const cx = Math.floor(x + width / 2);
+        const cy = Math.floor(y + height / 2);
+
+        // Draw region to the small canvas
+        c.drawImage(video, cx - sampleSize/2, cy - sampleSize/2, sampleSize, sampleSize, 0, 0, sampleSize, sampleSize);
+        const img = c.getImageData(0, 0, sampleSize, sampleSize).data;
+
+        // Average RGB
+        let r=0,g=0,b=0,count=0;
+        for (let i=0;i<img.length;i+=4){
+          r += img[i];
+          g += img[i+1];
+          b += img[i+2];
+          count++;
+        }
+        r = r/count; g = g/count; b = b/count;
+
+        // Simple heuristic to detect red/green/yellow
+        if (r > 120 && r > g + 30 && r > b + 30) return 'red';
+        if (g > 100 && g > r + 20 && g > b + 20) return 'green';
+        if (r > 120 && g > 100 && Math.abs(r-g) < 60) return 'yellow';
+        return 'unknown';
+      } catch (e) {
+        return 'unknown';
+      }
+    }
 const speak = (text) => {
     // 1. Check if enough time has passed (e.g., 3 seconds)
     const now = Date.now();

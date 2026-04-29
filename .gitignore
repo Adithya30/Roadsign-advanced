@@ -12,3 +12,9 @@ dist/
 # Your custom dataset (DO NOT UPLOAD)
 datasets/
 runs/
+
+# Env
+.env
+.env.local
+.env.development
+.env.production
